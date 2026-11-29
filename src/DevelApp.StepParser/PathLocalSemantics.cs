@@ -103,7 +103,7 @@ namespace DevelApp.StepParser
         public string RuleName { get; init; } = string.Empty;
 
         /// <summary>The newly created node for the reduction's left-hand side.</summary>
-        public GraphNodeRef NewNode { get; init; } = null!;
+        public GraphNodeRef NewNode { get; init; }
 
         /// <summary>The matched child nodes ($1..$n), in RHS order.</summary>
         public IReadOnlyList<GraphNodeRef> Children { get; init; } = Array.Empty<GraphNodeRef>();
@@ -291,7 +291,7 @@ namespace DevelApp.StepParser
                 return null; // no handler → legacy global action fallback
             }
 
-            PathSemanticState state;
+            PathSemanticState? state;
             lock (_states)
             {
                 if (!_states.TryGetValue(path.PathId, out state))
@@ -300,6 +300,7 @@ namespace DevelApp.StepParser
                     _states[path.PathId] = state;
                 }
             }
+            state = state!;
 
             object? product;
             try
