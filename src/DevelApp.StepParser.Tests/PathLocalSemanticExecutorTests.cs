@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using CognitiveGraph.Accessors;
+using DevelApp.StepLexer;
 using DevelApp.StepParser;
 using Xunit;
 

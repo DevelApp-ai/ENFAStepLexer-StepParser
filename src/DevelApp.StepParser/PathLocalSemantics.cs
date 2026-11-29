@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
+using DevelApp.StepLexer;
 using CognitiveGraph.Accessors;
 
 namespace DevelApp.StepParser
