@@ -582,6 +582,32 @@ namespace DevelApp.StepParser
                 // consumed the whole token stream can still collapse to a
                 // single stack entry (issue #80).
                 FinalizeEndOfInputReductions();
+
+                // Path-local semantics (issue #181): this is the real
+                // completion point — commit the highest-scoring completed
+                // path's products to the shared pack (pack-after-completion)
+                // and quarantine the other completed alternatives and the
+                // paths invalidated during the parse.
+                if (PathLocalSemantics != null)
+                {
+                    var completed = _activePaths
+                        .Where(p => p.IsValid && p.StackDepth == 1)
+                        .OrderByDescending(p => p.Score)
+                        .ToList();
+                    if (completed.Count > 0)
+                    {
+                        PathLocalSemantics.CompletePath(completed[0]);
+                        foreach (var alt in completed.Skip(1))
+                        {
+                            PathLocalSemantics.QuarantinePath(alt, "completed but not selected as best parse");
+                        }
+                    }
+                    foreach (var dead in _activePaths.Where(p => !p.IsValid))
+                    {
+                        PathLocalSemantics.QuarantinePath(dead, "path invalidated during parse");
+                    }
+                }
+
                 result.IsComplete = true;
                 result.CognitiveGraphs = GenerateCompleteCognitiveGraphs();
 

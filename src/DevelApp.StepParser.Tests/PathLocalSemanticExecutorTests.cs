@@ -27,12 +27,15 @@ namespace DevelApp.StepParser.Tests
                 _throw = throwEx;
             }
 
+            public int Calls;
+
             public string Name => "fake";
             public bool CanHandle(string ruleName) => ruleName == _claimedRule;
             public string? Validate(string ruleName) => CanHandle(ruleName) ? null : "not my rule";
 
             public object? ExecuteReduction(PathSemanticContext context)
             {
+                Calls++;
                 if (_throw != null) throw _throw;
                 return _product != null ? _product(context) : $"product:{context.RuleName}:path{context.PathId}";
             }
@@ -195,13 +198,15 @@ namespace DevelApp.StepParser.Tests
             var pack = new SemanticProductPack();
             // <word> is a token rule (terminals shift, they do not reduce), so
             // the only production reduction here is <start> ::= <word> <word>.
-            var exec = new PathLocalSemanticExecutor(
-                new IPathLocalSemanticHandler[] { new FakeHandler("<start>", ctx => $"start@{ctx.PathId}:{ctx.Children.Count}") }, pack);
+            var handler = new FakeHandler("<start>", ctx => $"start@{ctx.PathId}:{ctx.Children.Count}");
+            var exec = new PathLocalSemanticExecutor(new IPathLocalSemanticHandler[] { handler }, pack);
             engine.InternalParser.PathLocalSemantics = exec;
 
             var result = engine.Parse("ab cd", "test.txt");
 
             Assert.True(result.Success, string.Join("; ", result.Errors));
+            // The reduction hook fired for <start>.
+            Assert.True(handler.Calls >= 1, $"handler never called; calls={handler.Calls}");
             // Pack-after-completion: exactly one path committed, the <start>
             // reduction's product is in the pack with its two children.
             Assert.Single(pack.CommittedPathIds);

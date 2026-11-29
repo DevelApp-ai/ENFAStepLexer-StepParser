@@ -361,24 +361,27 @@ namespace DevelApp.StepParser
 
         /// <summary>
         /// Complete a path: commit its path-local products into the shared pack
-        /// (pack-after-completion) and resolve its USNs. Idempotent.
+        /// (pack-after-completion) and resolve its USNs. The path is recorded as
+        /// committed even when it minted no products. Idempotent.
         /// </summary>
         public void CompletePath(ParserPath path)
         {
-            PathSemanticState? state;
+            PathSemanticState? state = null;
             lock (_states)
             {
-                if (!_states.TryGetValue(path.PathId, out state))
+                if (_states.TryGetValue(path.PathId, out state))
                 {
-                    return;
+                    _states.Remove(path.PathId);
                 }
-                _states.Remove(path.PathId);
             }
 
-            Pack.Commit(path.PathId, state!.Products);
-            foreach (var usn in state.Usns)
+            Pack.Commit(path.PathId, state?.Products ?? new Dictionary<string, object?>());
+            if (state != null)
             {
-                usn.Resolve(usn.Value);
+                foreach (var usn in state.Usns)
+                {
+                    usn.Resolve(usn.Value);
+                }
             }
         }
 
