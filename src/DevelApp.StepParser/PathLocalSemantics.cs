@@ -291,16 +291,16 @@ namespace DevelApp.StepParser
                 return null; // no handler → legacy global action fallback
             }
 
-            PathSemanticState? state;
+            PathSemanticState? stateNullable;
             lock (_states)
             {
-                if (!_states.TryGetValue(path.PathId, out state))
+                if (!_states.TryGetValue(path.PathId, out stateNullable))
                 {
-                    state = new PathSemanticState();
-                    _states[path.PathId] = state;
+                    stateNullable = new PathSemanticState();
+                    _states[path.PathId] = stateNullable;
                 }
             }
-            state = state!;
+            var state = stateNullable!;
 
             object? product;
             try
