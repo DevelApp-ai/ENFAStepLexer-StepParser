@@ -485,17 +485,28 @@ namespace DevelApp.StepParser
             var memoKey = GeneratePathKey(path) + ":" + _ruleIndices[rule];
             if (_reductionNodeMemo.TryGetValue(memoKey, out var memoizedNodeRef))
             {
-                var memoChildren = new List<GraphNodeRef>(rule.RightHandSide.Count);
-                for (int i = 0; i < rule.RightHandSide.Count; i++)
-                {
-                    memoChildren.Insert(0, path.PopSymbol());
-                }
-
                 // Path-local semantics (issue #181): the memo only suppresses
                 // duplicate node writes, not per-path handler execution — each
                 // live path still mints its own USN/product for this reduction.
-                PathLocalSemantics?.ExecuteReduction(path, rule, memoizedNodeRef, memoChildren,
-                    memoChildren.Count > 0 ? memoChildren[0].Location : null);
+                // The children list is only built when the feature is on, so
+                // the default hot path stays allocation-free.
+                if (PathLocalSemantics != null)
+                {
+                    var memoChildren = new List<GraphNodeRef>(rule.RightHandSide.Count);
+                    for (int i = 0; i < rule.RightHandSide.Count; i++)
+                    {
+                        memoChildren.Insert(0, path.PopSymbol());
+                    }
+                    PathLocalSemantics.ExecuteReduction(path, rule, memoizedNodeRef, memoChildren,
+                        memoChildren.Count > 0 ? memoChildren[0].Location : null);
+                }
+                else
+                {
+                    for (int i = 0; i < rule.RightHandSide.Count; i++)
+                    {
+                        path.PopSymbol();
+                    }
+                }
 
                 path.PushSymbol(memoizedNodeRef);
                 path.AddNodeOffset(memoizedNodeRef.NodeOffset);
