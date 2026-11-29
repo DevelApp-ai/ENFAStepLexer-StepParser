@@ -158,6 +158,19 @@ namespace DevelApp.StepParser
         public int PathBudget { get; set; } = 10;
 
         /// <summary>
+        /// Opt-in path-local semantic execution (Minotaur #246 Track GLR,
+        /// engine issue #181). When set, GLR reductions are routed through
+        /// this executor per parse path: each reduction mints a Pending
+        /// <see cref="UnderspecifiedSemanticNode"/> whose product stays
+        /// path-local; completed-and-selected paths commit their products to
+        /// the shared <see cref="SemanticProductPack"/> (pack-after-completion),
+        /// pruned/merged/lost paths are quarantined and their products are
+        /// discarded. When null (default), the legacy global
+        /// <see cref="ProductionRule.SemanticAction"/> behavior is unchanged.
+        /// </summary>
+        public PathLocalSemanticExecutor? PathLocalSemantics { get; set; }
+
+        /// <summary>
         /// Number of production rules currently loaded, including rules
         /// synthesized by EBNF normalization (helpers for optionals,
         /// groups and repetitions). Used by the engine layer to scale the
