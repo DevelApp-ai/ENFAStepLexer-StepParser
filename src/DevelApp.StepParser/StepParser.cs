@@ -158,6 +158,19 @@ namespace DevelApp.StepParser
         public int PathBudget { get; set; } = 10;
 
         /// <summary>
+        /// Opt-in path-local semantic execution (Minotaur #246 Track GLR,
+        /// engine issue #181). When set, GLR reductions are routed through
+        /// this executor per parse path: each reduction mints a Pending
+        /// <see cref="UnderspecifiedSemanticNode"/> whose product stays
+        /// path-local; completed-and-selected paths commit their products to
+        /// the shared <see cref="SemanticProductPack"/> (pack-after-completion),
+        /// pruned/merged/lost paths are quarantined and their products are
+        /// discarded. When null (default), the legacy global
+        /// <see cref="ProductionRule.SemanticAction"/> behavior is unchanged.
+        /// </summary>
+        public PathLocalSemanticExecutor? PathLocalSemantics { get; set; }
+
+        /// <summary>
         /// Number of production rules currently loaded, including rules
         /// synthesized by EBNF normalization (helpers for optionals,
         /// groups and repetitions). Used by the engine layer to scale the
@@ -569,6 +582,32 @@ namespace DevelApp.StepParser
                 // consumed the whole token stream can still collapse to a
                 // single stack entry (issue #80).
                 FinalizeEndOfInputReductions();
+
+                // Path-local semantics (issue #181): this is the real
+                // completion point — commit the highest-scoring completed
+                // path's products to the shared pack (pack-after-completion)
+                // and quarantine the other completed alternatives and the
+                // paths invalidated during the parse.
+                if (PathLocalSemantics != null)
+                {
+                    var completed = _activePaths
+                        .Where(p => p.IsValid && p.StackDepth == 1)
+                        .OrderByDescending(p => p.Score)
+                        .ToList();
+                    if (completed.Count > 0)
+                    {
+                        PathLocalSemantics.CompletePath(completed[0]);
+                        foreach (var alt in completed.Skip(1))
+                        {
+                            PathLocalSemantics.QuarantinePath(alt, "completed but not selected as best parse");
+                        }
+                    }
+                    foreach (var dead in _activePaths.Where(p => !p.IsValid))
+                    {
+                        PathLocalSemantics.QuarantinePath(dead, "path invalidated during parse");
+                    }
+                }
+
                 result.IsComplete = true;
                 result.CognitiveGraphs = GenerateCompleteCognitiveGraphs();
 

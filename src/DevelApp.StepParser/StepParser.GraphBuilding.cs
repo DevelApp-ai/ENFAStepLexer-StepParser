@@ -84,6 +84,26 @@ namespace DevelApp.StepParser
         /// </summary>
         public CognitiveGraph.CognitiveGraph? SelectBestParseGraph()
         {
+            // Path-local semantics (issue #181): pack-after-completion — the
+            // highest-scoring completed path commits its products to the shared
+            // pack and its USNs resolve; the other completed alternatives are
+            // quarantined so their products never leak into the pack.
+            if (PathLocalSemantics != null)
+            {
+                var successful = _activePaths
+                    .Where(p => p.IsValid && p.StackDepth == 1)
+                    .OrderByDescending(p => p.Score)
+                    .ToList();
+                if (successful.Count > 0)
+                {
+                    PathLocalSemantics.CompletePath(successful[0]);
+                    foreach (var loser in successful.Skip(1))
+                    {
+                        PathLocalSemantics.QuarantinePath(loser, "completed but not selected as best parse");
+                    }
+                }
+            }
+
             var completeGraphs = GenerateCompleteCognitiveGraphs();
             if (!completeGraphs.Any())
                 return null;
