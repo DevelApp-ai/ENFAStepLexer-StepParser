@@ -22,8 +22,13 @@ namespace DevelApp.StepParser
     /// </summary>
     public enum UsnStatus
     {
+        /// <summary>The path is still live; the product is path-local and not in the pack.</summary>
         Pending,
+
+        /// <summary>The path completed and won selection; products committed, USN resolved.</summary>
         Resolved,
+
+        /// <summary>The path was pruned/merged/lost or its handler failed; product discarded.</summary>
         Quarantined
     }
 
@@ -84,6 +89,7 @@ namespace DevelApp.StepParser
             QuarantineReason = reason;
         }
 
+        /// <inheritdoc/>
         public override string ToString() => $"USN#{Id} path={PathId} rule={RuleName} status={Status}";
     }
 
@@ -245,6 +251,12 @@ namespace DevelApp.StepParser
         /// <summary>The shared product pack this executor commits completed paths into.</summary>
         public SemanticProductPack Pack { get; }
 
+        /// <summary>
+        /// Initializes the executor with the handler dispatch list and the
+        /// shared product pack (a fresh one is created when omitted).
+        /// </summary>
+        /// <param name="handlers">Handlers consulted in order per reduction.</param>
+        /// <param name="pack">Shared pack for committed products; optional.</param>
         public PathLocalSemanticExecutor(IEnumerable<IPathLocalSemanticHandler> handlers, SemanticProductPack? pack = null)
         {
             _handlers = handlers?.ToList() ?? new List<IPathLocalSemanticHandler>();
