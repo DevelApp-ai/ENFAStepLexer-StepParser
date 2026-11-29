@@ -39,6 +39,12 @@ namespace DevelApp.Benchmarks
                 Issue101Measurement.Run(args[1]);
                 return;
             }
+            if (args.Length >= 2 && args[0] == "--measure-issue181")
+            {
+                // Path-local semantic executor overhead (engine #181/#183).
+                Environment.ExitCode = Issue181Measurement.Run(args[1]);
+                return;
+            }
 
             BenchmarkSwitcher.FromAssembly(typeof(Program).Assembly).Run(args);
         }

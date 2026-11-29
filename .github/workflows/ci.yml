@@ -291,6 +291,12 @@ jobs:
         --no-restore
         -- --measure-issue101 ${{ github.workspace }}/measurement-artifacts/issue-101
 
+    - name: Path-local semantic action overhead (issues #181/#183, Minotaur #246 GLR track)
+      run: >
+        dotnet run -c Release --project src/DevelApp.Benchmarks
+        --no-restore
+        -- --measure-issue181 ${{ github.workspace }}/measurement-artifacts/issue-181
+
     - name: Upload article measurement artifacts
       if: always()
       uses: actions/upload-artifact@v6

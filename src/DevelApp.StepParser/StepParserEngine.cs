@@ -145,6 +145,21 @@ namespace DevelApp.StepParser
         public int? ParserPathBudget { get; set; }
 
         /// <summary>
+        /// Opt-in path-local semantic execution (engine issue #181, Minotaur
+        /// #246 Track GLR): pass-through to the inner parser's
+        /// <see cref="StepParser.PathLocalSemantics"/>. When set, GLR
+        /// reductions route through the executor's pluggable handlers per
+        /// parse path; completed-and-selected paths commit products to the
+        /// shared pack, dead paths are quarantined. Default null: the legacy
+        /// global semantic-action behavior is unchanged.
+        /// </summary>
+        public PathLocalSemanticExecutor? PathLocalSemantics
+        {
+            get => _parser.PathLocalSemantics;
+            set => _parser.PathLocalSemantics = value;
+        }
+
+        /// <summary>
         /// Opt-in for the rule-scaled retry pass of Phase 2 GLR parsing
         /// (issue #178). Default false: engines and callers keep the
         /// historical single-pass budget behavior byte-for-byte. The
