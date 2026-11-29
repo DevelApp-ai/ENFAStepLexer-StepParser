@@ -193,18 +193,21 @@ namespace DevelApp.StepParser.Tests
             engine.LoadGrammarFromContent(grammar);
 
             var pack = new SemanticProductPack();
+            // <word> is a token rule (terminals shift, they do not reduce), so
+            // the only production reduction here is <start> ::= <word> <word>.
             var exec = new PathLocalSemanticExecutor(
-                new IPathLocalSemanticHandler[] { new FakeHandler("<word>", ctx => $"word@{ctx.PathId}") }, pack);
+                new IPathLocalSemanticHandler[] { new FakeHandler("<start>", ctx => $"start@{ctx.PathId}:{ctx.Children.Count}") }, pack);
             engine.InternalParser.PathLocalSemantics = exec;
 
             var result = engine.Parse("ab cd", "test.txt");
 
             Assert.True(result.Success, string.Join("; ", result.Errors));
-            // Pack-after-completion: exactly one path committed, products from
-            // the <word> reductions are in the pack, nothing quarantined-live.
+            // Pack-after-completion: exactly one path committed, the <start>
+            // reduction's product is in the pack with its two children.
             Assert.Single(pack.CommittedPathIds);
             Assert.NotEmpty(pack.Products);
-            Assert.All(pack.Products.Keys, k => Assert.StartsWith("<word>#", k));
+            Assert.All(pack.Products.Keys, k => Assert.StartsWith("<start>#", k));
+            Assert.Contains(pack.Products.Values, v => (string)v! == $"start@{pack.CommittedPathIds[0]}:2");
         }
 
         [Fact]
