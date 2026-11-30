@@ -123,6 +123,11 @@ namespace DevelApp.StepParser.Tests
                 "class C { static void M() { } }",
                 "class C { public void M() { } }",
                 "class C { const int x = 1; }",
+                "class C { public const int x = 1; }",
+                "class C { int x; int y; }",
+                "class C { public class D { } }",
+                "public int x;",
+                "class C { unsafe int x; }",
             };
 
             foreach (var snippet in probes)
