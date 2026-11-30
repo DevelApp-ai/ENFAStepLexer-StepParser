@@ -93,5 +93,54 @@ namespace DevelApp.StepParser.Tests
                 $"{failures.Count}/{Battery.Length} battery cases failed under " +
                 $"GreedyLongestMatch: {string.Join(" | ", failures)}");
         }
+
+        /// <summary>
+        /// Scoping probe for #180: which member-modifier shapes fail? The
+        /// battery's only modified member is the static field; this probe
+        /// varies the modifier and the member kind to localize the defect.
+        /// </summary>
+        [Fact]
+        public void CSharp10_MemberModifier_Probe()
+        {
+            string grammar;
+            try
+            {
+                grammar = TestGrammars.Get(GrammarPath);
+            }
+            catch (InvalidOperationException ex)
+            {
+                _output.WriteLine(
+                    "Minotaur-Grammars content unreachable - skipping probe. " + ex.Message);
+                return;
+            }
+
+            var probes = new[]
+            {
+                "class C { public int x; }",
+                "class C { readonly int x; }",
+                "class C { static int x; }",
+                "class C { volatile int x; }",
+                "class C { static void M() { } }",
+                "class C { public void M() { } }",
+                "class C { const int x = 1; }",
+            };
+
+            foreach (var snippet in probes)
+            {
+                using var engine = new StepParserEngine();
+                engine.LoadGrammarFromContent(grammar, "csharp10");
+                engine.EnablePatternTokens();
+                engine.LexingMode = LexingMode.GreedyLongestMatch;
+                engine.EnableAdaptivePathBudgetRetry = true;
+
+                var result = engine.Parse(snippet, "case.cs");
+                _output.WriteLine(
+                    $"probe `{snippet}` -> Success={result.Success}, " +
+                    $"diagnostics=[{string.Join("; ", result.Diagnostics.Select(d => d.Code + " at " + d.Message))}]");
+            }
+
+            // Probe is diagnostic-only: it logs per-case outcomes; the gate
+            // remains the battery above.
+        }
     }
 }
