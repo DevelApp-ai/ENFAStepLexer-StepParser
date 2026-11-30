@@ -73,6 +73,10 @@ namespace DevelApp.StepParser.Tests
                 engine.LoadGrammarFromContent(grammar, "csharp10");
                 engine.EnablePatternTokens();
                 engine.LexingMode = LexingMode.GreedyLongestMatch;
+                // Match the #180 measurement conditions: the adaptive retry
+                // pass is what takes the battery from raw-budget failures to
+                // 14/15 under the certified lexing mode.
+                engine.EnableAdaptivePathBudgetRetry = true;
 
                 var result = engine.Parse(snippet, "case.cs");
                 _output.WriteLine(
