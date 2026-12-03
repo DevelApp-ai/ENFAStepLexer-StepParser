@@ -1,0 +1,179 @@
+{
+  "issue": "ENFAStepLexer-StepParser#181/#183 (Minotaur #246 Track GLR, increment 2)",
+  "harness": "DevelApp.Benchmarks --measure-issue181",
+  "protocol": "ambiguous expr grammar; budgets 1/2/4/10/32; terms 100/200/400; warmup 2 \u002B reps 5, median wall-clock; executor off (baseline) vs on (counting handler on expr)",
+  "environment": {
+    "os": "Ubuntu 26.04.1 LTS",
+    "runtime": ".NET 8.0.34",
+    "architecture": "X64",
+    "logicalProcessors": 4
+  },
+  "allParsesSucceeded": true,
+  "rows": [
+    {
+      "PathBudget": 1,
+      "Terms": 100,
+      "BaselineMedianMs": 4.5774,
+      "ExecutorMedianMs": 5.0282,
+      "OverheadPct": 9.848385546380044,
+      "HandlerCalls": 7,
+      "CommittedPaths": 1,
+      "QuarantinedPaths": 199,
+      "CommittedProducts": 1
+    },
+    {
+      "PathBudget": 2,
+      "Terms": 100,
+      "BaselineMedianMs": 8.2166,
+      "ExecutorMedianMs": 9.276,
+      "OverheadPct": 12.893410899885598,
+      "HandlerCalls": 1393,
+      "CommittedPaths": 1,
+      "QuarantinedPaths": 395,
+      "CommittedProducts": 2
+    },
+    {
+      "PathBudget": 4,
+      "Terms": 100,
+      "BaselineMedianMs": 19.1166,
+      "ExecutorMedianMs": 27.507,
+      "OverheadPct": 43.89065001098524,
+      "HandlerCalls": 6174,
+      "CommittedPaths": 1,
+      "QuarantinedPaths": 1071,
+      "CommittedProducts": 2
+    },
+    {
+      "PathBudget": 10,
+      "Terms": 100,
+      "BaselineMedianMs": 54.4939,
+      "ExecutorMedianMs": 65.2076,
+      "OverheadPct": 19.660365655605496,
+      "HandlerCalls": 35630,
+      "CommittedPaths": 1,
+      "QuarantinedPaths": 5242,
+      "CommittedProducts": 2
+    },
+    {
+      "PathBudget": 32,
+      "Terms": 100,
+      "BaselineMedianMs": 109.4377,
+      "ExecutorMedianMs": 139.1046,
+      "OverheadPct": 27.108482725788274,
+      "HandlerCalls": 300552,
+      "CommittedPaths": 1,
+      "QuarantinedPaths": 42720,
+      "CommittedProducts": 2
+    },
+    {
+      "PathBudget": 1,
+      "Terms": 200,
+      "BaselineMedianMs": 1.2349,
+      "ExecutorMedianMs": 1.2514,
+      "OverheadPct": 1.3361405781844649,
+      "HandlerCalls": 7,
+      "CommittedPaths": 1,
+      "QuarantinedPaths": 399,
+      "CommittedProducts": 1
+    },
+    {
+      "PathBudget": 2,
+      "Terms": 200,
+      "BaselineMedianMs": 2.6787,
+      "ExecutorMedianMs": 5.5665,
+      "OverheadPct": 107.80602531078507,
+      "HandlerCalls": 2793,
+      "CommittedPaths": 1,
+      "QuarantinedPaths": 795,
+      "CommittedProducts": 2
+    },
+    {
+      "PathBudget": 4,
+      "Terms": 200,
+      "BaselineMedianMs": 9.3964,
+      "ExecutorMedianMs": 10.7697,
+      "OverheadPct": 14.61517176791112,
+      "HandlerCalls": 12474,
+      "CommittedPaths": 1,
+      "QuarantinedPaths": 2171,
+      "CommittedProducts": 2
+    },
+    {
+      "PathBudget": 10,
+      "Terms": 200,
+      "BaselineMedianMs": 34.0171,
+      "ExecutorMedianMs": 39.823,
+      "OverheadPct": 17.067592475549066,
+      "HandlerCalls": 73430,
+      "CommittedPaths": 1,
+      "QuarantinedPaths": 10842,
+      "CommittedProducts": 2
+    },
+    {
+      "PathBudget": 32,
+      "Terms": 200,
+      "BaselineMedianMs": 231.505,
+      "ExecutorMedianMs": 303.9217,
+      "OverheadPct": 31.280836267035266,
+      "HandlerCalls": 669452,
+      "CommittedPaths": 1,
+      "QuarantinedPaths": 95620,
+      "CommittedProducts": 2
+    },
+    {
+      "PathBudget": 1,
+      "Terms": 400,
+      "BaselineMedianMs": 2.2562,
+      "ExecutorMedianMs": 2.5255,
+      "OverheadPct": 11.935998581686015,
+      "HandlerCalls": 7,
+      "CommittedPaths": 1,
+      "QuarantinedPaths": 799,
+      "CommittedProducts": 1
+    },
+    {
+      "PathBudget": 2,
+      "Terms": 400,
+      "BaselineMedianMs": 5.7522,
+      "ExecutorMedianMs": 9.1619,
+      "OverheadPct": 59.27645074927852,
+      "HandlerCalls": 5593,
+      "CommittedPaths": 1,
+      "QuarantinedPaths": 1595,
+      "CommittedProducts": 2
+    },
+    {
+      "PathBudget": 4,
+      "Terms": 400,
+      "BaselineMedianMs": 18.3784,
+      "ExecutorMedianMs": 21.0497,
+      "OverheadPct": 14.534997605885183,
+      "HandlerCalls": 25074,
+      "CommittedPaths": 1,
+      "QuarantinedPaths": 4371,
+      "CommittedProducts": 2
+    },
+    {
+      "PathBudget": 10,
+      "Terms": 400,
+      "BaselineMedianMs": 67.9562,
+      "ExecutorMedianMs": 76.5502,
+      "OverheadPct": 12.646381051324248,
+      "HandlerCalls": 149030,
+      "CommittedPaths": 1,
+      "QuarantinedPaths": 22042,
+      "CommittedProducts": 2
+    },
+    {
+      "PathBudget": 32,
+      "Terms": 400,
+      "BaselineMedianMs": 475.2681,
+      "ExecutorMedianMs": 638.6591,
+      "OverheadPct": 34.37870120043823,
+      "HandlerCalls": 1407252,
+      "CommittedPaths": 1,
+      "QuarantinedPaths": 201420,
+      "CommittedProducts": 2
+    }
+  ]
+}

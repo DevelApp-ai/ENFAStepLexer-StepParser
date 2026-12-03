@@ -485,9 +485,27 @@ namespace DevelApp.StepParser
             var memoKey = GeneratePathKey(path) + ":" + _ruleIndices[rule];
             if (_reductionNodeMemo.TryGetValue(memoKey, out var memoizedNodeRef))
             {
-                for (int i = 0; i < rule.RightHandSide.Count; i++)
+                // Path-local semantics (issue #181): the memo only suppresses
+                // duplicate node writes, not per-path handler execution — each
+                // live path still mints its own USN/product for this reduction.
+                // The children list is only built when the feature is on, so
+                // the default hot path stays allocation-free.
+                if (PathLocalSemantics != null)
                 {
-                    path.PopSymbol();
+                    var memoChildren = new List<GraphNodeRef>(rule.RightHandSide.Count);
+                    for (int i = 0; i < rule.RightHandSide.Count; i++)
+                    {
+                        memoChildren.Insert(0, path.PopSymbol());
+                    }
+                    PathLocalSemantics.ExecuteReduction(path, rule, memoizedNodeRef, memoChildren,
+                        memoChildren.Count > 0 ? memoChildren[0].Location : null);
+                }
+                else
+                {
+                    for (int i = 0; i < rule.RightHandSide.Count; i++)
+                    {
+                        path.PopSymbol();
+                    }
                 }
 
                 path.PushSymbol(memoizedNodeRef);
@@ -553,15 +571,25 @@ namespace DevelApp.StepParser
                 (int)sourceEnd
             );
 
-            // Execute semantic action if present
-            try
+            // Execute semantic action if present. When path-local semantics are
+            // enabled (issue #181), reductions route through the executor first
+            // (per-path USN/product); only when no handler claims the rule
+            // (executor returned null) do we fall back to the legacy global
+            // action against the shared builder. A non-null USN — including a
+            // Quarantined one from a throwing handler — means the rule was
+            // handled path-locally.
+            var pathLocalUsn = PathLocalSemantics?.ExecuteReduction(path, rule, newNodeRef, children, location);
+            if (pathLocalUsn == null)
             {
-                rule.SemanticAction?.Invoke(newNodeRef, children, _graphBuilder);
-            }
-            catch (Exception ex)
-            {
-                // Log semantic action error and continue
-                Console.WriteLine($"Semantic action error for rule {rule.Name}: {ex.Message}");
+                try
+                {
+                    rule.SemanticAction?.Invoke(newNodeRef, children, _graphBuilder);
+                }
+                catch (Exception ex)
+                {
+                    // Log semantic action error and continue
+                    Console.WriteLine($"Semantic action error for rule {rule.Name}: {ex.Message}");
+                }
             }
 
             path.PushSymbol(newNodeRef);
@@ -613,7 +641,17 @@ namespace DevelApp.StepParser
                 var key = GeneratePathKey(path);
                 if (!merged.ContainsKey(key) || merged[key].Score < path.Score)
                 {
+                    // The previous occupant of this key is merged away (issue
+                    // #181): quarantine its path-local semantic products.
+                    if (merged.TryGetValue(key, out var displaced))
+                    {
+                        PathLocalSemantics?.QuarantinePath(displaced, "merged away: duplicate path state");
+                    }
                     merged[key] = path;
+                }
+                else
+                {
+                    PathLocalSemantics?.QuarantinePath(path, "merged away: duplicate path state");
                 }
             }
 
@@ -668,6 +706,7 @@ namespace DevelApp.StepParser
             if (bestIdx < budget)
             {
                 // Top scorer already inside the kept prefix: plain truncate.
+                QuarantinePrunedPaths(paths, budget, paths.Count);
                 paths.RemoveRange(budget, paths.Count - budget);
                 return;
             }
@@ -676,8 +715,26 @@ namespace DevelApp.StepParser
             // never evicted.
             var survivor = paths[bestIdx];
             paths.RemoveAt(bestIdx);
+            QuarantinePrunedPaths(paths, budget - 1, paths.Count);
             paths.RemoveRange(budget - 1, paths.Count - (budget - 1));
             paths.Insert(budget - 1, survivor);
+        }
+
+        /// <summary>
+        /// Quarantine the paths a prune is about to evict (issue #181): their
+        /// path-local semantic products are discarded and their USNs marked
+        /// quarantined, so nothing from a dead interpretation reaches the pack.
+        /// </summary>
+        private void QuarantinePrunedPaths(List<ParserPath> sortedPaths, int keptCount, int totalCount)
+        {
+            if (PathLocalSemantics == null || totalCount <= keptCount)
+            {
+                return;
+            }
+            for (int i = keptCount; i < totalCount; i++)
+            {
+                PathLocalSemantics.QuarantinePath(sortedPaths[i], "pruned: active-path budget");
+            }
         }
 
         /// <summary>
