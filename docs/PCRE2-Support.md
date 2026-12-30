@@ -9,31 +9,70 @@ title: PCRE2 Regex Features Support
 
 This document describes the PCRE2 (Perl Compatible Regular Expression) features supported by the ENFAStepLexer-StepParser implementation based on the @DevelApp/enfaparser project.
 
+## The three support layers (issue #193)
+
+PCRE2 constructs are handled on **three distinct layers**, and the support
+matrix below is per-layer. A feature "unsupported" on one layer may be fully
+supported on another — this is what the TextMate bridge TDS (Minotaur #319,
+§7) relies on:
+
+| Layer | What it is | Where it lives |
+|---|---|---|
+| **(a) Token-rule runtime matcher** | Regex patterns in token rules (`<word> ::= /pattern/`) — compiled once at rule-add time, matched by a conservative forward matcher / forward-only NFA (since #129) that never backtracks | `StepLexer` (`RegexNfa.cs`), validated by `StepLexer.TryValidateRulePattern` at grammar load |
+| **(b) Grammar / production level** | ENFA productions and GLR parsing — alternation `<A> \| <B>`, inline groups, EBNF optionality/repetition, recursion | grammar loader (`SplitAlternatives`, EBNF normalization) + `StepParser` GLR loop |
+| **(c) CognitiveGraph-action layer** | Non-regular constructs evaluated as cheap graph actions over the parse graph, not as regex at lex time: backreferences, lookahead/lookbehind, POSIX classes, named groups via the safe Thompson NFA; subroutine calls via production-finish execution; conditionals via `.extension` / engine context parts (`@CONTEXT`/`@VALIDATE`, engine #66) | CognitiveGraph action layer (OriginalTwoLayerRegexArchitecture → engine vNext); TextMate bridge TDS §7 |
+
+### Support matrix
+
+| Construct | (a) Token-rule matcher | (b) Grammar/GLR | (c) Graph-action layer |
+|---|---|---|---|
+| Literals, character classes, ranges, shorthands, `.` | ✅ | ✅ | ✅ |
+| Quantifiers `* + ? {n,m}`, lazy/greedy | ✅ | ✅ (EBNF forms) | ✅ |
+| `\p{...}` / `\P{...}`, Unicode escapes, POSIX `[:...:]` | ✅ runtime | ✅ | ✅ (POSIX classes also as graph actions) |
+| Groups `()` / `(?:...)` and alternation inside patterns | ✅ since #129 (forward-only NFA) | ✅ | ✅ |
+| Named groups `(?<name>...)` | ❌ compile-time reject, conservative no-match | ✅ | ✅ as graph actions |
+| Anchors `^ $ \A \Z \z \G \b \B` | ❌ compile-time reject, conservative no-match | ✅ (line/string context at grammar level) | ✅ as graph actions |
+| Lookahead / lookbehind | ❌ compile-time reject | ❌ (not a regex feature) | ✅ as graph actions |
+| Backreferences `\1`, `\k<name>` | ❌ compile-time reject | ❌ | ✅ as graph actions |
+| Recursion / subroutines `(?R)`, `(?&name)`, `(?1)` | ❌ | ✅ grammar recursion | ✅ subroutines via production-finish execution |
+| Conditionals `(?(cond)yes\|no)` | ❌ | ❌ | ✅ via extensions / engine context parts |
+| Callouts / embedded code `(?C)`, `(?{...})` | ❌ | ❌ | ❌ by design (security) |
+| Atomic groups `(?>...)`, possessive quantifiers, `\Q...\E`, `(?#...)`, inline modifiers | ✅ (normalized / atomic by construction) | ✅ | ✅ |
+
 ## Supported PCRE2 Features
 
-> **⚠️ Scope of this document (issue #106).** There are two different layers,
-> and several features below apply to only one of them:
+> **⚠️ Scope of this document (issues #106, #193).** There are three different
+> layers, and several features below apply to only one of them:
 >
-> 1. **Grammar-level production rules** — alternation (`<start> ::= <A> | <B>`),
->    inline groups `( ... )` and EBNF optionality/repetition are fully
->    supported by the grammar loader (`SplitAlternatives` and EBNF
->    normalization). Use this layer to express choice.
-> 2. **Token-rule regex patterns** (`<word> ::= /pattern/`) — compiled once
->    at rule-add time and matched at runtime by a forward matcher that never
->    backtracks. It supports literal text, character classes (with ranges
->    and escapes), shorthand classes, `.`, `\p{...}`/`\P{...}` with
->    quantifiers, inline modifiers, `(?#...)` comments, `\Q...\E`, and —
->    since issue #129 — **groups and alternation**: such patterns are
->    compiled internally to a small NFA and matched by longest-match
->    forward simulation (linear in the input, no backtracking), so grammar
->    authors can write ordinary regexes. Constructs that cannot be
->    evaluated without backtracking/lookaround — anchors (`^`, `$`, `\A`,
->    `\Z`, `\z`, `\G`, `\b`, `\B`), backreferences (`\1`, `\k<name>`),
->    lookaround, named groups and scoped modifiers — are rejected with a
->    compile-time validation error (surfaced by the grammar loader at load
->    time, and queryable via `StepLexer.TryValidateRulePattern`); the rule
->    keeps a conservative **no-match** as a backstop (input reported as
->    unexpected via `LX1001`) — never a wrong match.
+> 1. **Token-rule runtime matcher** (layer a) — regex patterns
+>    `<word> ::= /pattern/` compiled once at rule-add time and matched at
+>    runtime by a forward matcher that never backtracks. It supports literal
+>    text, character classes (with ranges and escapes), shorthand classes,
+>    `.`, `\p{...}`/`\P{...}` with quantifiers, inline modifiers,
+>    `(?#...)` comments, `\Q...\E`, and — since issue #129 — **groups and
+>    alternation**: such patterns are compiled internally to a small NFA and
+>    matched by longest-match forward simulation (linear in the input, no
+>    backtracking), so grammar authors can write ordinary regexes.
+>    Constructs that cannot be evaluated without backtracking/lookaround —
+>    anchors (`^`, `$`, `\A`, `\Z`, `\z`, `\G`, `\b`, `\B`), backreferences
+>    (`\1`, `\k<name>`), lookaround, named groups and scoped modifiers — are
+>    rejected with a compile-time validation error (surfaced by the grammar
+>    loader at load time, and queryable via
+>    `StepLexer.TryValidateRulePattern`); the rule keeps a conservative
+>    **no-match** as a backstop (input reported as unexpected via `LX1001`) —
+>    never a wrong match. At layer (c) these same constructs are supported as
+>    CognitiveGraph actions — see the matrix above and the TextMate bridge
+>    TDS §7.
+> 2. **Grammar-level production rules** (layer b) — alternation
+>    (`<start> ::= <A> | <B>`), inline groups `( ... )` and EBNF
+>    optionality/repetition are fully supported by the grammar loader
+>    (`SplitAlternatives` and EBNF normalization), and recursion is handled by
+>    the StepParser GLR loop. Use this layer to express choice and structure.
+> 3. **CognitiveGraph-action layer** (layer c) — non-regular constructs
+>    (backreferences, lookahead/lookbehind, POSIX classes, named groups) are
+>    cheap graph actions via the safe Thompson NFA; subroutine calls run via
+>    production-finish execution; conditionals via `.extension` / engine
+>    context parts. All supported per the TextMate bridge TDS §7 table.
 >
 > The pinned behavior for both layers is in
 > `src/DevelApp.StepParser.Tests/IssueReproTests.cs`
@@ -167,9 +206,12 @@ which the never-backtracking forward matcher cannot provide.
 - **Known approximations**: Script and some binary property tests use simplified primary ranges; full coverage is tracked by the "Full Unicode ICU integration" roadmap item (normalization is now served by `IcuUnicodeIntegration`; property range coverage remains simplified). Property names that valid
 ate but have no runtime implementation simply never match.
 
-## ❌ Unsupported PCRE2 Features
+## ❌ Unsupported in the token-rule matcher (layer a) — supported at layers b/c
 
-### Advanced Features Not Implemented
+The features below are **not supported by the token-rule runtime matcher**
+(layer a); where noted, they are supported at the grammar level (b) or as
+CognitiveGraph actions (c) per the matrix above. The "Advanced Features Not
+Implemented" list is specifically about layer (a).
 
 1. **Conditional Patterns**: `(?(condition)yes|no)`
    - **Reasoning**: Adds significant complexity to state machine logic
@@ -222,9 +264,9 @@ See `docs/atomic-grouping-evaluation.md` for the full evaluation.
 
 **Pattern Examples:** `(?R)`, `(?&name)`, `(?1)`, `(?-2)`
 
-**Why Excluded:**
+**Why Excluded from layer (a):**
 - **Adds unnecessary complexity to lexer architecture**: Recursive patterns require stack management and dynamic state tracking that significantly complicates the lexer's streamlined architecture
-- **Better handled by grammar-based StepParser for recursive constructs**: The StepParser is specifically designed to handle recursive language constructs through production rules, making it the more appropriate layer for recursion
+- **Better handled at layer (b)/(c)**: recursion via grammar-based StepParser production rules (layer b); subroutine calls `(?R)`/`(?&name)`/`(?1)` via production-finish execution at the CognitiveGraph-action layer (c), per the TextMate bridge TDS §7 — not via .extension files
 - **Would compromise predictable memory usage and performance**: Recursive patterns can lead to unbounded memory usage and unpredictable performance characteristics, violating the StepLexer's performance guarantees
 
 **Alternative Approaches:**
@@ -316,4 +358,8 @@ backtracking or lookaround (anchors, backreferences, lookaround, scoped
 modifiers) are rejected with a compile-time validation error reported at
 grammar load and otherwise fail conservatively (no match, `LX1001`
 diagnostic) rather than matching wrongly, so correctness is never silently
+compromised at layer (a) — and at layer (c) they are supported as
+CognitiveGraph actions (backreferences, lookaround, named groups) or
+production-finish execution (subroutines) and extensions (conditionals), per
+the three-layer matrix above.
 compromised.
